@@ -18,7 +18,7 @@ export function ProductImage({ src, alt, sizes = "(min-width: 1280px) 25vw, (min
       <div
         role="img"
         aria-label={`Нет фото: ${alt}`}
-        className="flex h-full w-full items-center justify-center bg-neutral-100 text-sm text-neutral-400"
+        className="flex h-full w-full items-center justify-center bg-neutral-100 text-sm text-neutral-600"
       >
         Нет фото
       </div>

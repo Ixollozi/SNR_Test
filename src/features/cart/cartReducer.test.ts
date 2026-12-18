@@ -47,6 +47,27 @@ describe("cartReducer", () => {
     expect(cartReducer(items, { type: "dec", id: 404 })).toBe(items);
   });
 
+  it("syncs price, title and stock from the catalog and caps quantity", () => {
+    let items = cartReducer([], { type: "add", product: mascara });
+    items = cartReducer(items, { type: "inc", id: mascara.id });
+    const synced = cartReducer(items, {
+      type: "sync",
+      catalog: [{ ...mascara, price: 12.5, stock: 1, title: "Mascara v2" }],
+    });
+    expect(synced[0]).toMatchObject({ price: 12.5, stock: 1, title: "Mascara v2", qty: 1 });
+  });
+
+  it("removes items that are sold out in the catalog", () => {
+    const items = cartReducer([], { type: "add", product: mascara });
+    expect(cartReducer(items, { type: "sync", catalog: [{ ...mascara, stock: 0 }] })).toEqual([]);
+  });
+
+  it("keeps items that are missing from the catalog and returns the same array when nothing changed", () => {
+    const items = cartReducer([], { type: "add", product: mascara });
+    expect(cartReducer(items, { type: "sync", catalog: [] })).toBe(items);
+    expect(cartReducer(items, { type: "sync", catalog: [mascara] })).toBe(items);
+  });
+
   it("removes one product and clears the whole cart", () => {
     let items = cartReducer([], { type: "add", product: mascara });
     items = cartReducer(items, { type: "add", product: lipstick });

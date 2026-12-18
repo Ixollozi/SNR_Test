@@ -97,9 +97,11 @@ describe("CatalogPage", () => {
 
     await userEvent.type(screen.getByRole("searchbox"), "lipstick");
 
-    // Wait until the search answer replaces the full catalog.
-    await waitFor(() => expect(screen.queryByRole("heading", { name: mascara.title })).not.toBeInTheDocument());
-    expect(screen.getByRole("heading", { name: lipstick.title })).toBeInTheDocument();
+    // Wait until the search answer (not the loading skeleton) replaces the full catalog.
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: mascara.title })).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: lipstick.title })).toBeInTheDocument();
+    });
     expect(screen.queryByRole("heading", { name: lipGloss.title })).not.toBeInTheDocument();
     expect(requestedUrls().some((url) => url.includes("/products/search?q=lipstick"))).toBe(true);
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/?q=lipstick", { scroll: false }));
@@ -165,5 +167,55 @@ describe("CatalogPage", () => {
 
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Корзина" })).not.toBeInTheDocument();
+  });
+
+  it("moves focus into the cart sheet, keeps Tab inside it, and returns focus on close", async () => {
+    fetchMock.mockResolvedValue(jsonResponse([mascara]));
+    render(<CatalogPage />);
+    await screen.findByRole("heading", { name: mascara.title });
+    await userEvent.click(within(screen.getByRole("article")).getByRole("button", { name: "В корзину" }));
+
+    const opener = screen.getByRole("button", { name: /Корзина \(1\)/ });
+    await userEvent.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Корзина" });
+    expect(screen.getByRole("button", { name: "Закрыть" })).toHaveFocus();
+    expect(document.body.style.overflow).toBe("hidden");
+
+    for (let i = 0; i < 12; i++) {
+      await userEvent.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    await userEvent.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    await userEvent.keyboard("{Escape}");
+    expect(opener).toHaveFocus();
+    expect(document.body.style.overflow).toBe("");
+  });
+
+  it("adds a product with the keyboard alone", async () => {
+    fetchMock.mockResolvedValue(jsonResponse([mascara]));
+    render(<CatalogPage />);
+    await screen.findByRole("heading", { name: mascara.title });
+
+    const addButton = within(screen.getByRole("article")).getByRole("button", { name: "В корзину" });
+    addButton.focus();
+    await userEvent.keyboard("{Enter}");
+    const cart = screen.getByRole("region", { name: "Корзина" });
+    expect(within(cart).getByLabelText("Количество: 1")).toBeInTheDocument();
+  });
+
+  it("updates a saved cart item to the current catalog price", async () => {
+    window.localStorage.setItem(
+      CART_KEY,
+      JSON.stringify([{ id: mascara.id, title: mascara.title, price: 5, thumbnail: mascara.thumbnail, stock: 9, qty: 3 }]),
+    );
+    fetchMock.mockResolvedValue(jsonResponse([mascara]));
+    render(<CatalogPage />);
+
+    const cart = screen.getByRole("region", { name: "Корзина" });
+    await waitFor(() => expect(within(cart).getByText("$9.99 × 3 = $29.97")).toBeInTheDocument());
+    expect(within(cart).getByLabelText("Количество: 3")).toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem(CART_KEY) ?? "[]")[0].price).toBe(9.99);
   });
 });
